@@ -1,26 +1,49 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ocean-900: #0a2540;
+  --color-ocean-800: #153a5c;
+  --color-ocean-700: #1f507b;
+  --color-ocean-600: #29659a;
+  --color-ocean-500: #337bb8;
+  --color-ocean-400: #5998cf;
+  --color-ocean-100: #e6f0f9;
+  --color-ocean-50: #f2f7fc;
+
+  --color-sand-50: #fdfcfb;
+  --color-sand-100: #f8f6f2;
+  --color-sand-200: #f0ece4;
+
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-playfair);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  body {
+    background-color: #faf8f5;
+    background-image: url('/bg-pattern.png');
+    background-repeat: repeat;
+    background-size: 400px 400px;
+    color: var(--color-ocean-900);
+    font-family: var(--font-sans);
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-serif);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Glassmorphism */
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+  }
 }
