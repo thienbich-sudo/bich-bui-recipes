@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Sparkles, ArrowRight, UtensilsCrossed, Salad, Soup, Cake, Fish, Flame } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
+import { Sparkles, ArrowRight, UtensilsCrossed, Salad, Soup, Cake, Fish, Flame, Loader2, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import RecipeCard from '@/components/RecipeCard';
+import { getRecipes, Recipe } from '@/lib/storage';
 
 const categories = [
   { name: 'Món Mặn', icon: Flame, count: 12 },
@@ -16,41 +18,46 @@ const categories = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [url, setUrl] = useState('');
   const [showInput, setShowInput] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
 
-  const mockRecipes = [
-    {
-      id: '1',
-      title: 'Thịt kho tàu mềm rệu, thấm vị đậm đà',
-      category: 'Món Mặn',
-      image: 'https://images.unsplash.com/photo-1598514982205-f36b96d1e8d4?q=80&w=800&auto=format&fit=crop',
-      time: '60 phút',
-      servings: 4,
-    },
-    {
-      id: '2',
-      title: 'Phở bò tái nạm chuẩn vị truyền thống',
-      category: 'Món Canh',
-      image: 'https://images.unsplash.com/photo-1582878826629-29b7ad1cbb31?q=80&w=800&auto=format&fit=crop',
-      time: '2 giờ',
-      servings: 5,
-    },
-    {
-      id: '3',
-      title: 'Cá hồi sốt cam mật ong cực bắt cơm',
-      category: 'Hải Sản',
-      image: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?q=80&w=800&auto=format&fit=crop',
-      time: '25 phút',
-      servings: 2,
-    }
-  ];
+  useEffect(() => {
+    setRecipes(getRecipes());
+  }, []);
 
-  const handleExtract = (e: React.FormEvent) => {
+  const handleExtract = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url) return;
-    alert(`Đang trích xuất công thức từ: ${url}`);
+    if (!url || loading) return;
+    setLoading(true);
+    setError('');
+
+    try {
+      const res = await fetch('/api/extract', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || 'Có lỗi xảy ra. Vui lòng thử lại.');
+        setLoading(false);
+        return;
+      }
+
+      // Chuyển sang trang /add với data đã trích xuất
+      router.push(`/add?data=${encodeURIComponent(JSON.stringify(data))}`);
+    } catch {
+      setError('Không thể kết nối. Vui lòng thử lại.');
+      setLoading(false);
+    }
   };
+
 
   return (
     <div className="flex flex-col gap-24 pb-20">
@@ -94,30 +101,55 @@ export default function Home() {
               <ArrowRight className="w-4 h-4 opacity-30 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
             </button>
           ) : (
-            <motion.form
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.25 }}
-              onSubmit={handleExtract}
-              className="flex items-center bg-white rounded-2xl shadow-lg shadow-ocean-900/5 border border-ocean-100 overflow-hidden focus-within:ring-2 focus-within:ring-ocean-400/30 transition-all"
-            >
-              <input
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="Dán link video vào đây..."
-                className="flex-1 py-4 px-6 outline-none text-ocean-900 placeholder:text-ocean-300 bg-transparent text-sm"
-                autoFocus
-                required
-              />
-              <button
-                type="submit"
-                className="bg-ocean-800 hover:bg-ocean-900 text-white px-6 py-4 text-sm tracking-wider uppercase transition-colors flex items-center gap-2 shrink-0 font-medium"
+            <div>
+              <motion.form
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.25 }}
+                onSubmit={handleExtract}
+                className="flex items-center bg-white rounded-2xl shadow-lg shadow-ocean-900/5 border border-ocean-100 overflow-hidden focus-within:ring-2 focus-within:ring-ocean-400/30 transition-all"
               >
-                Tạo
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </motion.form>
+                <input
+                  type="url"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  placeholder="Dán link YouTube vào đây..."
+                  className="flex-1 py-4 px-6 outline-none text-ocean-900 placeholder:text-ocean-300 bg-transparent text-sm"
+                  autoFocus
+                  required
+                  disabled={loading}
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="bg-ocean-800 hover:bg-ocean-900 disabled:opacity-60 text-white px-6 py-4 text-sm tracking-wider uppercase transition-colors flex items-center gap-2 shrink-0 font-medium"
+                >
+                  {loading ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Đang xử lý...</>
+                  ) : (
+                    <>Tạo <ArrowRight className="w-4 h-4" /></>
+                  )}
+                </button>
+              </motion.form>
+              <AnimatePresence>
+                {error && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="flex items-center gap-2 mt-3 text-red-500 text-sm"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    {error}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+              {loading && (
+                <p className="text-center text-ocean-400 text-xs mt-3 italic">
+                  AI đang đọc video và trích xuất công thức... (khoảng 15-30 giây)
+                </p>
+              )}
+            </div>
           )}
         </motion.div>
       </section>
@@ -180,18 +212,32 @@ export default function Home() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {mockRecipes.map((recipe, index) => (
-            <motion.div
-              key={recipe.id}
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.08 * index, ease: 'easeOut' }}
-            >
-              <RecipeCard {...recipe} />
-            </motion.div>
-          ))}
-        </div>
+        {recipes.length === 0 ? (
+          <div className="text-center py-20 text-ocean-300">
+            <p className="text-4xl mb-4">🍳</p>
+            <p className="text-sm">Chưa có công thức nào. Thêm công thức đầu tiên nhé!</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+            {recipes.map((recipe, index) => (
+              <motion.div
+                key={recipe.id}
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.08 * index, ease: 'easeOut' }}
+              >
+                <RecipeCard
+                  id={recipe.id}
+                  title={recipe.title}
+                  category={recipe.category}
+                  image={recipe.thumbnail}
+                  time={recipe.time}
+                  servings={recipe.servings}
+                />
+              </motion.div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
