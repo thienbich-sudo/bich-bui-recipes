@@ -46,3 +46,10 @@ export function deleteRecipe(id: string): void {
 export function getRecipeById(id: string): Recipe | undefined {
     return getRecipes().find((r) => r.id === id);
 }
+
+export function updateRecipe(id: string, data: Omit<Recipe, 'id' | 'createdAt'>): void {
+    const recipes = getRecipes().map((r) =>
+        r.id === id ? { ...r, ...data } : r
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+}

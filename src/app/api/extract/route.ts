@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Gửi lên Gemini để phân tích
-        const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
 
         const prompt = `Bạn là trợ lý ẩm thực chuyên nghiệp. Từ transcript phụ đề video YouTube dưới đây, hãy trích xuất công thức nấu ăn và trả về JSON theo đúng format sau (không giải thích thêm, chỉ trả về JSON thuần):
 
@@ -108,8 +108,15 @@ ${transcript}`;
             thumbnail: thumbnail || `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
             sourceUrl: url,
         });
-    } catch (err) {
+    } catch (err: unknown) {
         console.error('[Extract API Error]', err);
+        const errMsg = err instanceof Error ? err.message : '';
+        if (errMsg.includes('429') || errMsg.includes('quota') || errMsg.includes('Too Many Requests')) {
+            return NextResponse.json(
+                { error: 'API key đã hết quota. Vui lòng tạo key mới tại aistudio.google.com/apikey và cập nhật vào .env.local' },
+                { status: 429 }
+            );
+        }
         return NextResponse.json(
             { error: 'Có lỗi xảy ra. Vui lòng thử lại sau.' },
             { status: 500 }

@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Check, Trash2, Plus, ArrowLeft, Save } from 'lucide-react';
-import { saveRecipe, Recipe } from '@/lib/storage';
+import { Check, Trash2, Plus, ArrowLeft, Save, ImagePlus, X } from 'lucide-react';
+import { saveRecipe, updateRecipe, Recipe } from '@/lib/storage';
 
 type DraftRecipe = Omit<Recipe, 'id' | 'createdAt'>;
 
@@ -14,6 +14,8 @@ function AddPageContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const [saved, setSaved] = useState(false);
+    const editId = searchParams.get('edit');
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [form, setForm] = useState<DraftRecipe>({
         title: '',
@@ -41,9 +43,25 @@ function AddPageContent() {
 
     const handleSave = () => {
         if (!form.title.trim()) return;
-        saveRecipe(form);
+        if (editId) {
+            updateRecipe(editId, form);
+        } else {
+            saveRecipe(form);
+        }
         setSaved(true);
-        setTimeout(() => router.push('/'), 1200);
+        setTimeout(() => router.push(editId ? `/recipe/${editId}` : '/'), 1200);
+    };
+
+    // ── Image upload helper ──
+    const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const result = ev.target?.result as string;
+            setForm((f) => ({ ...f, thumbnail: result }));
+        };
+        reader.readAsDataURL(file);
     };
 
     // ── Ingredients helpers ──
@@ -79,20 +97,60 @@ function AddPageContent() {
                 transition={{ duration: 0.5 }}
             >
                 <h1 className="text-2xl font-serif font-bold text-ocean-900 mb-1">
-                    {form.title ? 'Chỉnh sửa công thức' : 'Thêm công thức mới'}
+                    {editId ? 'Chỉnh sửa công thức' : 'Thêm công thức mới'}
                 </h1>
                 <p className="text-sm text-ocean-400 mb-10">
-                    Kiểm tra lại và điều chỉnh nếu cần trước khi lưu.
+                    {editId ? 'Chỉnh sửa nội dung rồi lưu lại.' : 'Kiểm tra lại và điều chỉnh nếu cần trước khi lưu.'}
                 </p>
 
                 <div className="space-y-8">
-                    {/* Thumbnail preview */}
-                    {form.thumbnail && (
-                        <div className="rounded-2xl overflow-hidden aspect-video bg-ocean-50">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={form.thumbnail} alt="thumbnail" className="w-full h-full object-cover" />
-                        </div>
-                    )}
+                    {/* Thumbnail upload */}
+                    <div>
+                        <label className="label-sm mb-3 block">Ảnh món ăn</label>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handleImageUpload}
+                        />
+                        {form.thumbnail ? (
+                            <div className="relative rounded-2xl overflow-hidden aspect-video bg-ocean-50 group">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={form.thumbnail} alt="thumbnail" className="w-full h-full object-cover" />
+                                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                                    <button
+                                        type="button"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="bg-white text-ocean-800 rounded-xl px-4 py-2 text-xs font-medium hover:bg-ocean-50 transition-colors"
+                                    >
+                                        Đổi ảnh
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setForm((f) => ({ ...f, thumbnail: '' }))}
+                                        className="bg-white/20 text-white rounded-xl p-2 hover:bg-white/30 transition-colors"
+                                    >
+                                        <X className="w-4 h-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-full aspect-video rounded-2xl border-2 border-dashed border-ocean-200 hover:border-ocean-400 bg-ocean-50/50 hover:bg-ocean-50 flex flex-col items-center justify-center gap-3 transition-all group"
+                            >
+                                <div className="w-12 h-12 rounded-full bg-ocean-100 group-hover:bg-ocean-200 flex items-center justify-center transition-colors">
+                                    <ImagePlus className="w-5 h-5 text-ocean-500" />
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-sm text-ocean-600 font-medium">Chọn ảnh từ máy</p>
+                                    <p className="text-xs text-ocean-400 mt-0.5">Hoặc ảnh từ Google Photos đã tải về</p>
+                                </div>
+                            </button>
+                        )}
+                    </div>
 
                     {/* Basic info */}
                     <div className="space-y-4">
